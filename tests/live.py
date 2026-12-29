@@ -86,9 +86,11 @@ async def an_outage():
         await writer.drain()
         writer.close()
     server = await asyncio.start_server(reply, "127.0.0.1", 0)
-    port = server.sockets[0].getsockname()[1]
+    other = await asyncio.start_server(reply, "127.0.0.1", 0)
+    port, second = (s.sockets[0].getsockname()[1] for s in (server, other))
     config = Config((Service("a", "Mine", f"http://127.0.0.1:{port}/"),
-                     Service("b", "Other", "https://example.com/")), retry_wait=0.1)
+                     Service("b", "Other", f"http://127.0.0.1:{second}/")),
+                    retry_wait=0.1, names={"a": "Mine", "b": "Other"})
     start = int(time.time()) - 900
     with Store(path=":memory:") as store:
         await monitor.one_round(store, config, start)
@@ -105,6 +107,7 @@ async def an_outage():
         expect("Outage: lasted 5 minutes", data["recovery"], 300)
         expect("Outage: alerts", len(store.waiting_alerts()), 2)
         server.close()
+        other.close()
 
 
 async def scans(config: Config):
