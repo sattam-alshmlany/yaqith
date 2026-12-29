@@ -45,10 +45,12 @@ jobs:
           fi
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGPASSWORD: ${{ secrets.DATABASE_PASSWORD }}
       - name: Check every service
         run: python -m yaqith --site _site
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGPASSWORD: ${{ secrets.DATABASE_PASSWORD }}
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
