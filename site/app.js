@@ -46,6 +46,7 @@ const real = () => data.services.filter((s) => !s.drill);
 const colorOf = (s) => `c${data.services.indexOf(s) % 6}`;
 const daysLeft = (c) => Math.floor((c.expires - data.generated) / 86400);
 const about = (s) => (s.drill ? w.drill : (lang === "ar" && s.about_ar) || s.about);
+const surprises = (ports) => ports.filter((p) => p.state === "open" && !p.expected);
 const linkTo = (s) => `#/services/${encodeURIComponent(s.id)}`;
 const software = () => data.scans.flatMap((s) => s.software ?? []);
 const sum = (list, value) => list.reduce((n, item) => n + value(item), 0);
@@ -118,7 +119,7 @@ function certificateBars() {
 function attention() {
   const items = [];
   for (const s of real()) if (s.up === false) items.push(["bad", w.isDown(s.name), why(s.reason)]);
-  for (const scan of data.scans) for (const p of scan.ports) if (p.open && !p.expected) items.push(["bad", w.portOpen(p.port, scan.host), w.portNote]);
+  for (const scan of data.scans) for (const p of surprises(scan.ports)) items.push(["bad", w.portOpen(p.port, scan.name), w.portNote]);
   for (const scan of data.scans) for (const s of (scan.mine && scan.software) || []) if (s.serious.length) items.push(["bad", w.risky(s.name, s.serious.length), w.riskyNote]);
   for (const s of real()) {
     if (s.certificate?.valid && daysLeft(s.certificate) <= data.certificate_warning) items.push(["care", w.expires(s.name, daysLeft(s.certificate)), s.mine ? w.renew : w.theirs]);
@@ -187,7 +188,7 @@ const pages = {
   security() {
     const list = data.services.filter((s) => s.certificate), judged = real().filter((s) => s.certificate), withHeaders = data.services.filter((s) => s.headers);
     const names = withHeaders.length ? Object.keys(withHeaders[0].headers) : [], present = sum(withHeaders, (s) => Object.values(s.headers).filter(Boolean).length), all = names.length * withHeaders.length;
-    const valid = judged.filter((s) => s.certificate.valid).length, ports = data.scans.flatMap((s) => s.ports), surprise = ports.filter((p) => p.open && !p.expected).length;
+    const valid = judged.filter((s) => s.certificate.valid).length, ports = data.scans.filter((s) => s.answered).flatMap((s) => s.ports), surprise = surprises(ports).length;
     const next = judged.filter((s) => s.certificate.valid).sort((a, b) => a.certificate.expires - b.certificate.expires)[0];
     return {
       title: w.pages.security, lead: w.securityHint,
@@ -195,7 +196,7 @@ const pages = {
         figures([w.validCertificates, judged.length ? of(valid, judged.length) : w.none, w.acrossAll, valid < judged.length ? "bad" : null, judged.length ? ring(valid / judged.length, valid < judged.length ? "bad" : "good") : null],
           [w.nextCertificate, next ? w.days(daysLeft(next.certificate)) : w.none, next?.name, next && certificateTone(next.certificate) === "care" ? "care" : null],
           [w.headersInPlace, all ? of(present, all) : w.none, w.acrossAll, null, all ? ring(present / all, present / all < .5 ? "care" : "good") : null],
-          [w.unexpected, surprise, w.portsNote(ports.length), surprise ? "bad" : null]),
+          [w.unexpected, ports.length ? surprise : w.none, w.portsNote(ports.length), surprise ? "bad" : null]),
         panel(w.certificates, { note: w.certificatesNote }, el("ul", { className: "certificates" }, list.map((s) => {
           const c = s.certificate, fill = el("i", { className: certificateTone(c) });
           fill.style.width = `${c.valid ? Math.min(100, (100 * daysLeft(c)) / 90) : 0}%`;
@@ -209,10 +210,12 @@ const pages = {
           el("thead", {}, el("tr", {}, el("td"), names.map((n) => el("th", { scope: "col" }, el("bdi", { textContent: n }))))),
           el("tbody", {}, withHeaders.map((s) => el("tr", {}, el("th", { scope: "row", textContent: s.name }), names.map((n) => el("td", { className: s.headers[n] ? "has" : "lacks", textContent: s.headers[n] ? w.yes : w.no }))))))) : el("p", { className: "fine", textContent: w.notRead })),
         data.scans.map((scan) => {
-          const bad = scan.ports.filter((p) => p.open && !p.expected).map((p) => p.port).join(", ");
-          return panel(w.portsOn(scan.host), { note: `${bad ? w.portsBad(bad) : w.portsFine} ${w.scanned(when("full", scan.at))}` },
-            el("ul", { className: "ports" }, scan.ports.map((p) => el("li", { className: p.open ? (p.expected ? "open" : "surprise") : null },
-              el("b", { textContent: p.port }), el("bdi", { textContent: p.label }), `: ${p.open ? w.portOpenWord : w.closed}`))));
+          const bad = surprises(scan.ports).map((p) => p.port).join(", ");
+          const result = scan.answered ? `${bad ? w.portsBad(bad) : w.portsFine} ${w.scanned(when("full", scan.at))}`
+            : `${w.silentHost(when("full", scan.at))}${scan.seen ? ` ${w.lastSeen(when("full", scan.seen))}` : ""}`;
+          return panel(w.portsOn(scan.name), { note: `${about(scan)} ${result}` },
+            scan.ports.some((p) => p.state) ? el("ul", { className: "ports" }, scan.ports.map((p) => el("li", { className: p.state === "open" ? (p.expected ? "open" : "surprise") : null },
+              el("b", { textContent: p.port }), el("bdi", { textContent: p.label }), `: ${w.portStates[p.state]}`))) : null);
         }),
       ],
     };
@@ -229,11 +232,11 @@ const pages = {
       ...page,
       content: [
         figures([w.totalPossible, total, w.acrossPrograms ?? `${w.compared}: ${list.length}`], [w.criticalOnes, levels.critical, w.scoreNote, levels.critical ? "bad" : null],
-          [w.attacks, attacks, w.attacksNote, attacks ? "bad" : null], [w.compared, list.filter((s) => s.cpe).length, list.map((s) => s.name).join(w.comma)]),
+          [w.attacks, attacks, w.attacksNote, attacks ? "bad" : null], [w.compared, list.filter((s) => s.cpe && s.listed).length, list.filter((s) => s.cpe && s.listed).map((s) => s.name).join(w.comma)]),
         el("div", { className: "halves" },
           panel(w.severity, {}, bars(LEVELS.map((l) => ({ name: w.levels[l], value: levels[l], text: String(levels[l]), tone: l })))),
           panel(w.byYear, {}, chart((box) => columns(box, { items: span.map((y) => ({ label: y, value: years[y] ?? 0, title: `${y}: ${years[y] ?? 0}` })), suffix: "", label: w.byYear })))),
-        data.scans.filter((s) => s.software).map((scan) => panel(scan.host, { note: scan.mine ? w.myServer : w.practice, side: el("p", { textContent: w.looked(when("full", scan.software_at)) }) },
+        data.scans.filter((s) => s.software?.length).map((scan) => panel(scan.name, { note: about(scan), side: el("p", { textContent: w.looked(when("full", scan.software_at)) }) },
           el("div", { className: "pair" }, scan.software.map(program)))),
         notice,
       ],
@@ -294,7 +297,7 @@ function program(s) {
     return part;
   }));
   return el("article", { className: "software" }, el("h3", { textContent: s.name }), el("p", { textContent: w.behind(s.port, s.version) }),
-    !s.cpe ? el("p", { textContent: w.noVersion }) : !total ? el("p", { className: "t-good", textContent: w.clean }) : [
+    !s.cpe ? el("p", { textContent: w.noVersion }) : !s.listed ? el("p", { textContent: w.notListed }) : !total ? el("p", { className: "t-good", textContent: w.clean }) : [
       stack, key(present.map((l) => [l, `${s.counts[l]} ${w.levels[l]}`])),
       el("ol", { className: "worst" }, s.worst.map((c) => el("li", {},
         el("span", { className: `points ${c.severity}`, textContent: c.score?.toFixed(1) ?? "?" }),
