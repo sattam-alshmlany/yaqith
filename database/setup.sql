@@ -49,3 +49,12 @@ END $$;
 GRANT USAGE ON SCHEMA yaqith TO yaqith_writer;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA yaqith TO yaqith_writer;
 GRANT DELETE ON yaqith.checks TO yaqith_writer;
+
+-- A second lock: even if the schema is ever exposed by mistake, only this login sees the rows.
+DO $$ DECLARE name TEXT; BEGIN
+    FOREACH name IN ARRAY ARRAY['checks', 'incidents', 'findings', 'alerts'] LOOP
+        EXECUTE format('ALTER TABLE yaqith.%I ENABLE ROW LEVEL SECURITY', name);
+        EXECUTE format('DROP POLICY IF EXISTS writer ON yaqith.%I', name);
+        EXECUTE format('CREATE POLICY writer ON yaqith.%I TO yaqith_writer USING (true)', name);
+    END LOOP;
+END $$;
