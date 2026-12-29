@@ -33,10 +33,15 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install --quiet -r requirements.txt
-      - name: Install Nmap when the daily scan is due
+      # The lab is two old web servers with known vulnerabilities. They listen only on this
+      # machine's own address, and disappear with the machine when the round ends.
+      - name: Install Nmap and start the lab when the daily scan is due
         run: |
           if python -m yaqith --scan-due; then
             sudo apt-get update -qq && sudo apt-get install -y -qq nmap > /dev/null
+            docker run -d --rm -p 127.0.0.1:80:80 httpd:2.4.49 || true
+            docker run -d --rm -p 127.0.0.1:8080:80 nginx:1.18.0 || true
+            sleep 5
           fi
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
