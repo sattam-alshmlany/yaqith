@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yaqith: uptime and security monitor</title>
+<meta name="description" content="Checks websites every few minutes for outages, certificates that are about to expire, missing security headers and open ports.">
+<meta property="og:title" content="Yaqith: uptime and security monitor">
+<meta property="og:description" content="Watches websites for outages, expiring certificates and open ports. Built by Sattam Al-Shmlany.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://sattam-alshmlany.github.io/yaqith/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<aside class="side">
+  <a class="mark" href="#/"><img src="icon.svg" alt="" width="36" height="36"><span>Yaqith <span lang="ar">يقظ</span></span></a>
+  <nav id="nav"></nav>
+  <div class="tools">
+    <button type="button" id="lang"></button>
+    <button type="button" id="theme"></button>
+    <a href="https://github.com/sattam-alshmlany/yaqith" id="code"></a>
+  </div>
+</aside>
+<main>
+  <header class="head">
+    <div>
+      <p id="trail"></p>
+      <h1 id="title" tabindex="-1">Yaqith</h1>
+      <p id="lead"></p>
+    </div>
+    <div class="views" role="group" id="views">
+      <button type="button" data-view="day" aria-pressed="true"></button>
+      <button type="button" data-view="week" aria-pressed="false"></button>
+      <button type="button" data-view="month" aria-pressed="false"></button>
+    </div>
+  </header>
+  <p id="stale" class="notice" hidden></p>
+  <div id="page"></div>
+  <footer id="foot"></footer>
+</main>
+<noscript>This page needs JavaScript to draw the charts. The raw data is in status.json.</noscript>
+</body>
+</html>
