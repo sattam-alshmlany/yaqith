@@ -75,11 +75,12 @@ To put it online:
 
 1. Run `database/setup.sql` on PostgreSQL and set a password for `yaqith_writer`.
 2. In the repository settings, set Pages to "GitHub Actions".
-3. Add these as Actions secrets. Only the first is needed.
+3. Add these as Actions secrets. Only the first two are needed.
 
 | Secret | What it is |
 |---|---|
-| `DATABASE_URL` | Connection string for `yaqith_writer` |
+| `DATABASE_URL` | Address of the database for `yaqith_writer`, without the password |
+| `DATABASE_PASSWORD` | The password of `yaqith_writer` |
 | `SMTP_USER`, `SMTP_PASSWORD` | A Gmail address and its app password, for alerts by email |
 | `ALERT_EMAIL` | Who gets the emails, if not the same address |
 | `NVD_API_KEY` | Optional, for faster answers from NVD |
