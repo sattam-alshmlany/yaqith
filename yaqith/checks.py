@@ -39,6 +39,12 @@ class Certificate:
 class Scan:
     open: list[int] = field(default_factory=list)
     checked: list[int] = field(default_factory=list)
+    silent: list[int] = field(default_factory=list)  # neither accepted nor refused
+
+    @property
+    def answered(self) -> bool:
+        """If every port is silent the host may be off or blocking us, so nothing is known."""
+        return len(self.silent) < len(self.checked)
 
 
 def security_headers(headers) -> dict[str, bool]:
@@ -81,12 +87,15 @@ async def check_http(service: Service, timeout: float, transport=None) -> Result
             start = time.perf_counter()
             async with client.stream("GET", service.url) as reply:
                 ms = round((time.perf_counter() - start) * 1000)
-                ok = reply.status_code < 400 or reply.status_code in service.accept
-                return Result(
-                    service.id, ok, ms, reply.status_code,
-                    None if ok else f"The server answered with error {reply.status_code}",
-                    security_headers(reply.headers) if ok else None,
-                )
+            ok = reply.status_code < 400 or reply.status_code in service.accept
+            error = None if ok else f"The server answered with error {reply.status_code}"
+            headers = security_headers(reply.headers) if ok else None
+            if ok and service.health:
+                # Some hosts answer 200 with a page of their own while the app is asleep.
+                health = await client.get(service.health)
+                if health.status_code != 200 or health.text.strip().lower() != "ok":
+                    ok, error = False, "The page opens, but the app behind it is not running"
+            return Result(service.id, ok, ms, reply.status_code, error, headers)
     except (httpx.HTTPError, httpx.InvalidURL, OSError) as error:
         return Result(service.id, False, error=explain(error))
 
@@ -161,18 +170,21 @@ async def scan_ports(scan: PortScan, timeout: float = 4) -> Scan | None:
         return None
     gate = asyncio.Semaphore(5)
 
-    async def is_open(port: int) -> bool:
+    async def knock(port: int) -> str:
         async with gate:
             try:
                 async with asyncio.timeout(timeout):
                     _, writer = await asyncio.open_connection(address, port)
                 writer.close()
-                return True
+                return "open"
+            except ConnectionRefusedError:
+                return "closed"
             except (OSError, TimeoutError):
-                return False
+                return "silent"
 
-    states = await asyncio.gather(*(is_open(p) for p in scan.ports))
-    return Scan([p for p, up in zip(scan.ports, states) if up], list(scan.ports))
+    states = await asyncio.gather(*(knock(p) for p in scan.ports))
+    return Scan([p for p, s in zip(scan.ports, states) if s == "open"], list(scan.ports),
+                [p for p, s in zip(scan.ports, states) if s == "silent"])
 
 
 async def check_all(config: Config) -> tuple[list[Result], dict[str, Certificate]]:

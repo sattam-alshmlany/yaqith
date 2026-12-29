@@ -1,10 +1,9 @@
 """Reads targets.toml and refuses mistakes early."""
 
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
-
-import tomllib
 
 # The ports attackers look for first: remote access, databases, file sharing.
 COMMON_PORTS = {
@@ -23,6 +22,7 @@ class Service:
     about_ar: str = ""
     drill: bool = False  # meant to fail, to prove that the alarms work
     mine: bool = False  # my own site, so its missing headers are mine to fix
+    health: str = ""  # an address that answers "ok" only while the app itself runs
     accept: tuple[int, ...] = ()  # extra status codes that count as up
 
     @property
@@ -43,6 +43,8 @@ class PortScan:
     id: str
     name: str
     host: str
+    about: str = ""
+    about_ar: str = ""
     expected: tuple[int, ...] = ()
     ports: tuple[int, ...] = tuple(COMMON_PORTS)
     every_hours: int = 24

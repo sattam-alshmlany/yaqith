@@ -64,12 +64,17 @@ def record_security(store: Store, config: Config, results, certificates, now: in
 
 def record_scan(store: Store, scan, found, now: int, software: list[dict] | None = None):
     last = store.findings().get(scan.id, {})
+    if not found.answered:
+        # Keep what was known, and say that this time there was no answer.
+        store.save_finding(scan.id, now, {**last, "answered": False, "checked": found.checked})
+        return
     before = last.get("open", scan.expected)
     for port in found.open:
         if port not in scan.expected and port not in before:
             label = COMMON_PORTS.get(port, "unknown service")
             store.add_alert(scan.id, now, f"PORT: {port} ({label}) is now open on {scan.name}.")
-    data = {"open": found.open, "checked": found.checked,
+    data = {"answered": True, "seen": now, "open": found.open, "checked": found.checked,
+            "silent": found.silent,
             "software": last.get("software"), "software_at": last.get("software_at")}
     if software is not None:
         known = {i for s in last.get("software") or [] for i in s["serious"]}
@@ -99,7 +104,9 @@ async def one_round(store: Store, config: Config, now: int) -> bool:
     for scan in scans_due(store, config, now):
         found = await checks.scan_ports(scan)
         if found:
-            software = await vulnerabilities.assess(scan.host, found.open)
+            software = None
+            if found.open:  # with no open port there is nothing to ask, so the last answer stays
+                software = await vulnerabilities.assess(scan.host, found.open)
             record_scan(store, scan, found, now, software)
     store.forget_before(now - config.keep_days * 86400)
     return True

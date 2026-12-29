@@ -23,13 +23,18 @@ def scan_one(host: str, listed: set[str]) -> int:
 
     async def go():
         found = await checks.scan_ports(PortScan("one", host, host))
-        return found and (found, await vulnerabilities.assess(host, found.open))
+        if not found:
+            return None
+        return found, await vulnerabilities.assess(host, found.open) if found.open else []
 
     answer = asyncio.run(go())
     if not answer:
         print(f"{host} was not found.")
         return 1
     found, software = answer
+    if not found.answered:
+        print(f"{host} did not answer on any port. It may be off, or a firewall may be hiding it.")
+        return 1
     print(f"{host}: {len(found.open)} of {len(found.checked)} common ports are open.")
     if software is None:
         print("Open: " + ", ".join(map(str, found.open)))
@@ -39,6 +44,9 @@ def scan_one(host: str, listed: set[str]) -> int:
         print(f"\n{s['port']}  {s['name']} {s['version']}".rstrip())
         if not s["cpe"]:
             print("    No version announced, so nothing to compare.")
+            continue
+        if not s["listed"]:
+            print("    The vulnerability database does not list this version.")
             continue
         print("    Possible: " + ", ".join(f"{n} {k}" for k, n in s["counts"].items() if n)
               if any(s["counts"].values()) else "    No known vulnerabilities.")

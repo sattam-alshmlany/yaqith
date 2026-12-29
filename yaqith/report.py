@@ -50,6 +50,15 @@ def daily(rows: list[dict], now: int) -> list[list[int]]:
     return list(days.values())
 
 
+def port_state(finding: dict, port: int) -> str | None:
+    """open, closed or silent. None if the host has never answered."""
+    if "open" not in finding:
+        return None
+    if port in finding["open"]:
+        return "open"
+    return "silent" if port in finding.get("silent", ()) else "closed"
+
+
 def build(store: Store, config: Config, now: int) -> dict:
     rows = store.checks_since(now - 30 * DAY)
     by_service = defaultdict(list)
@@ -98,11 +107,14 @@ def build(store: Store, config: Config, now: int) -> dict:
         "scans": [
             {
                 "id": s.id, "name": s.name, "host": s.host, "at": findings[s.id]["at"],
-                "mine": s.mine, "software_at": findings[s.id].get("software_at"),
+                "about": s.about, "about_ar": s.about_ar, "mine": s.mine,
+                "answered": findings[s.id].get("answered", True),
+                "seen": findings[s.id].get("seen"),
+                "software_at": findings[s.id].get("software_at"),
                 "software": findings[s.id].get("software"),
                 "ports": [
                     {"port": p, "label": COMMON_PORTS.get(p, ""),
-                     "open": p in findings[s.id]["open"], "expected": p in s.expected}
+                     "state": port_state(findings[s.id], p), "expected": p in s.expected}
                     for p in findings[s.id]["checked"]
                 ],
             }

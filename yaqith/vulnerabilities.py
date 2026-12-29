@@ -17,6 +17,10 @@ NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 PAUSE = 6  # seconds between requests, as NVD asks
 SEVERITIES = ("critical", "high", "medium", "low", "unscored")
 CVE_ID = re.compile(r"CVE-\d{4}-\d{4,}")
+CPES = "https://services.nvd.nist.gov/rest/json/cpes/2.0"
+# Nmap still uses the first owner's name for some programs. NVD knows them by the second.
+RENAMED = {("igor_sysoev", "nginx"): ("f5", "nginx"), ("nginx", "nginx"): ("f5", "nginx"),
+           ("redislabs", "redis"): ("redis", "redis")}
 HOST = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.:-]*[A-Za-z0-9])?")
 
 
@@ -26,6 +30,7 @@ class Software:
     name: str
     version: str
     cpe: str | None = None
+    listed: bool = True  # False if NVD does not know this version, so nothing can be said
     counts: dict[str, int] = field(default_factory=lambda: dict.fromkeys(SEVERITIES, 0))
     exploited: int = 0
     years: dict[str, int] = field(default_factory=dict)  # by the year in the CVE number
@@ -52,6 +57,7 @@ def to_cpe23(cpe: str) -> str | None:
     if not cpe.startswith("cpe:/a:") or len(parts) < 4 or not parts[3]:
         return None
     kind, vendor, product, version, *rest = parts
+    vendor, product = RENAMED.get((vendor, product), (vendor, product))
     update = rest[0] if rest and rest[0] else "*"
     # OpenSSH 6.6.1p1 is version 6.6.1, update p1.
     patched = re.fullmatch(r"(\d[\d.]*)(p\d+)", version)
@@ -174,6 +180,17 @@ async def ask_nvd(cpe: str, transport=None, pause: float = PAUSE) -> list[dict]:
     raise httpx.HTTPError("NVD did not answer")
 
 
+async def is_listed(cpe: str, transport=None) -> bool:
+    """Does NVD know this exact version? If not, "no vulnerabilities" would mean nothing."""
+    key = os.environ.get("NVD_API_KEY")
+    async with httpx.AsyncClient(
+        timeout=60, transport=transport, headers={"apiKey": key} if key else None,
+    ) as client:
+        reply = await client.get(f"{CPES}?cpeMatchString={cpe}&resultsPerPage=1")
+        reply.raise_for_status()
+        return reply.json()["totalResults"] > 0
+
+
 async def assess(host: str, ports: list[int], transport=None, pause: float = PAUSE):
     """The software behind each port with its known vulnerabilities. None if it cannot be told."""
     found = await identify(host, ports)
@@ -183,7 +200,11 @@ async def assess(host: str, ports: list[int], transport=None, pause: float = PAU
         for number, software in enumerate(s for s in found if s.cpe):
             if number:
                 await asyncio.sleep(pause)
-            judge(software, await ask_nvd(software.cpe, transport, pause))
+            cves = await ask_nvd(software.cpe, transport, pause)
+            if not cves:
+                await asyncio.sleep(pause)
+                software.listed = await is_listed(software.cpe, transport)
+            judge(software, cves)
     except (httpx.HTTPError, KeyError, ValueError):
         return None  # A half answer would look like good news.
     return [asdict(s) for s in found]
