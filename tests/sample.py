@@ -68,8 +68,9 @@ def build(folder: str):
                               "The certificate has expired" if s.drill else None)
             for s, d in zip(config.services, [61, 74, 12, 203, 88, -4200])}
         monitor.record_security(store, config, final, certificates, now)
-        scan = config.scans[0]
-        monitor.record_scan(store, scan, Scan([22, 80], list(scan.ports)), now, software())
+        lab, public = config.scans
+        monitor.record_scan(store, lab, Scan([80, 8080], list(lab.ports)), now, software())
+        monitor.record_scan(store, public, Scan([], list(public.ports), list(public.ports)), now)
         data = report.build(store, config, now)
     shutil.copytree("site", folder, dirs_exist_ok=True)
     Path(folder, "status.json").write_text(json.dumps(data, separators=(",", ":")))

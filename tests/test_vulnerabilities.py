@@ -45,6 +45,32 @@ def test_cpes_that_are_refused(bad):
     assert vulnerabilities.to_cpe23(bad) is None
 
 
+def test_a_program_that_changed_owner_is_asked_about_by_its_new_name():
+    assert vulnerabilities.to_cpe23("cpe:/a:igor_sysoev:nginx:1.18.0").startswith(
+        "cpe:2.3:a:f5:nginx:1.18.0:")
+
+
+@pytest.mark.parametrize("known", [0, 1])
+def test_no_results_for_an_unknown_version_is_not_good_news(monkeypatch, known):
+    async def fake(*_):
+        return [apache()]
+
+    def nvd(request):
+        total = known if "cpes" in request.url.path else 0
+        return httpx.Response(200, json={"totalResults": total, "vulnerabilities": []})
+    monkeypatch.setattr(vulnerabilities, "identify", fake)
+    found = asyncio.run(vulnerabilities.assess("x", [80], httpx.MockTransport(nvd), 0))
+    assert found[0]["listed"] is bool(known)
+
+
+def test_a_silent_host_keeps_its_last_answer_and_says_so(store):
+    scan = PortScan("s", "Server", "s.test", expected=(80,), ports=(80,))
+    monitor.record_scan(store, scan, Scan([80], [80]), 1000, [])
+    monitor.record_scan(store, scan, Scan([], [80], [80]), 2000)
+    kept = store.findings()["s"]
+    assert kept["answered"] is False and kept["open"] == [80] and kept["seen"] == 1000
+
+
 def test_ranking_and_counting():
     result = vulnerabilities.judge(apache(), [
         cve(1000, 5.3, "MEDIUM"), cve(1001), cve(1002, 7.5, "HIGH", cisaExploitAdd="2024-01-01"),

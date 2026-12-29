@@ -97,3 +97,22 @@ def test_an_untrusted_certificate_is_reported_and_still_read(tmp_path):
     assert not result.valid and "certificate" in result.problem
     assert result.expires == int(then.timestamp()) + 86400
     assert result.issuer == "Nobody" and result.protocol == "TLSv1.3"
+
+
+@pytest.mark.parametrize("status, body, up", [(200, "ok", True), (400, "", False),
+                                              (200, "<html>Zzzz</html>", False)])
+def test_an_app_that_sleeps_behind_a_working_page_is_down(status, body, up):
+    service = Service("a", "A", "https://a.test/", health="https://a.test/health")
+
+    def handler(request):
+        if request.url.path == "/health":
+            return httpx.Response(status, text=body)
+        return httpx.Response(200, text="a page")
+    result = answer(handler, service)
+    assert result.ok is up
+    assert up or "not running" in result.error
+
+
+def test_silence_is_not_the_same_as_closed():
+    assert not checks.Scan([], [22, 80], [22, 80]).answered
+    assert checks.Scan([], [22, 80], [22]).answered
