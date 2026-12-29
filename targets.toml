@@ -1,0 +1,65 @@
+# What Yaqith watches. Add a block to watch something else.
+
+[settings]
+retries = 3              # a service is down only after this many failures in a row
+retry_wait = 4           # seconds between them
+timeout = 15             # seconds
+certificate_warning = 14 # alert when a certificate has this many days left
+keep_days = 90           # older checks are deleted
+
+[[service]]
+id = "wasl"
+name = "Wasl support desk"
+url = "https://sattam-support-desk.streamlit.app/"
+about = "My support ticket system"
+about_ar = "نظام تذاكر الدعم الخاص بي"
+mine = true
+
+[[service]]
+id = "streamlit"
+name = "Streamlit Cloud"
+url = "https://share.streamlit.io/"
+about = "Hosts Wasl"
+about_ar = "يستضيف وصل"
+
+[[service]]
+id = "supabase"
+name = "Supabase"
+url = "https://supabase.com/"
+about = "Holds the databases"
+about_ar = "يحفظ قواعد البيانات"
+
+[[service]]
+id = "github"
+name = "GitHub"
+url = "https://github.com/"
+about = "Holds the code, runs the checks"
+about_ar = "يحفظ الكود ويشغل الفحص"
+
+[[service]]
+id = "pypi"
+name = "PyPI"
+url = "https://pypi.org/simple/httpx/"
+about = "Supplies the Python packages"
+about_ar = "مصدر مكتبات بايثون"
+
+# Drills prove that the alarms work. They are meant to fail,
+# and they never count in the overall status.
+[[service]]
+id = "expired"
+name = "Expired certificate"
+url = "https://expired.badssl.com/"
+about = "A public test page"
+about_ar = "صفحة اختبار عامة"
+drill = true
+
+# The ports are checked, then Nmap reads which software and version answers,
+# and the versions are compared with the global list of known vulnerabilities (CVE).
+# Only list hosts you own or have permission to scan.
+# The Nmap project keeps this old server open for practice.
+[[port_scan]]
+id = "scanme"
+name = "Nmap test server"
+host = "scanme.nmap.org"
+expected = [22, 80]      # an alert goes out if any other port opens
+every_hours = 24

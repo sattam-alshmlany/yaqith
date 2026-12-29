@@ -1,0 +1,4 @@
+httpx>=0.28
+cryptography>=44
+defusedxml>=0.7
+psycopg[binary]>=3.2

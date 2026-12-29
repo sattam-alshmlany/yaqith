@@ -1,0 +1,6 @@
+__pycache__/
+*.db
+_site/
+.env
+.pytest_cache/
+.ruff_cache/
