@@ -45,10 +45,12 @@ Each round is one database transaction: all of it is saved, or none of it.
 - **No lost alarms.** An alert is saved before it is sent. If sending fails, it goes out with the next round.
 - **It tests itself.** One target has a certificate that expired on purpose. The page shows whether Yaqith still catches it.
 - **Its login can do little harm.** The database account sees only Yaqith's own tables. A test proves it cannot read anything else.
-- **No good news by accident.** If Nmap or the vulnerability database does not answer, the last result stays, with its date. An empty answer is never shown as "safe".
+- **No good news by accident.** If Nmap or the vulnerability database does not answer, the last result stays, with its date. An empty answer is never shown as "safe", and a host that stays silent is never shown as "closed".
 - **Less noise.** Some old entries blame every version of a product. Those are left out, so what remains names a version or a range.
 - **It looks, it does not attack.** It reads what a server announces about itself. It never tries to use a vulnerability.
-- **It scans only where allowed.** The port scan runs against `scanme.nmap.org`, which the Nmap project keeps open for light scanning.
+- **It scans only where allowed.** The scan runs against a practice lab, two old web servers that the workflow starts on its own machine, and `scanme.nmap.org`, which the Nmap project keeps open for light scanning.
+- **Up means working.** Some hosts answer with a page of their own while the app behind it is asleep. For my own app Yaqith also asks the app itself.
+- **Tested against the outside world.** The [Live test](.github/workflows/live.yml) workflow checks public test sites with broken certificates, and compares every number with curl, OpenSSL, Nmap and the CVE database.
 
 ## Limits
 

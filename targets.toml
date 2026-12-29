@@ -14,6 +14,7 @@ url = "https://sattam-support-desk.streamlit.app/"
 about = "My support ticket system"
 about_ar = "نظام تذاكر الدعم الخاص بي"
 mine = true
+health = "https://sattam-support-desk.streamlit.app/~/+/_stcore/health"
 
 [[service]]
 id = "streamlit"
@@ -56,10 +57,21 @@ drill = true
 # The ports are checked, then Nmap reads which software and version answers,
 # and the versions are compared with the global list of known vulnerabilities (CVE).
 # Only list hosts you own or have permission to scan.
-# The Nmap project keeps this old server open for practice.
+[[port_scan]]
+id = "lab"
+name = "Practice lab"
+host = "127.0.0.1"
+about = "Two old web servers that the workflow starts for the scan and then throws away. Nobody else can reach them."
+about_ar = "خادما ويب قديمان يشغلهما النظام وقت الفحص ثم يحذفهما. لا يصل إليهما أحد غيره."
+ports = [80, 443, 8080]
+expected = [80, 8080]
+every_hours = 24
+
 [[port_scan]]
 id = "scanme"
 name = "Nmap test server"
 host = "scanme.nmap.org"
+about = "An old public server that the Nmap project keeps open for light scanning. It is not mine."
+about_ar = "خادم عام قديم يتركه مشروع Nmap مفتوحاً للفحص الخفيف. ليس خادمي."
 expected = [22, 80]      # an alert goes out if any other port opens
 every_hours = 24
